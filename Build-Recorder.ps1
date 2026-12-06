@@ -14,6 +14,8 @@ Write-Host "Project: $root"
 Write-Host "Build log: $log"
 function Invoke-Checked {
     param([string]$Exe, [string[]]$Arguments)
+    Write-Host ""
+    Write-Host "== $Exe $($Arguments -join ' ') ==" -ForegroundColor Cyan
     # Native stderr is normal for git progress and compiler diagnostics.
     $oldPreference = $ErrorActionPreference
     try {
@@ -27,6 +29,7 @@ function Invoke-Checked {
 }
 function Get-PinnedRepo {
     param([string]$Url, [string]$Path, [string]$Revision)
+    Write-Host "Preparing dependency: $Path" -ForegroundColor Cyan
     if (-not (Test-Path (Join-Path $Path '.git'))) {
         Invoke-Checked $gitExe @('clone',$Url,$Path)
     } else {
@@ -116,6 +119,7 @@ function Get-Git {
     return $gitExe
 }
 try {
+    Write-Host '== Locate cached build tools ==' -ForegroundColor Cyan
     $gitExe = Get-Git
     $cmake = Get-PortableCMake
     # Make the same tools visible to subprocesses (including vcpkg and CMake).
@@ -149,6 +153,7 @@ try {
     Copy-Item (Join-Path $root 'LICENSE') (Join-Path $out 'LICENSE.txt') -Force
     New-Item -ItemType Directory -Force (Join-Path $out 'LICENSES') | Out-Null
     Copy-Item (Join-Path $root 'LICENSES/*') (Join-Path $out 'LICENSES') -Recurse -Force
+    Write-Host '== Package recorder ==' -ForegroundColor Cyan
     Compress-Archive -Path @((Join-Path $out 'SKSE'), (Join-Path $out 'LICENSE.txt'), (Join-Path $out 'LICENSES')) -DestinationPath (Join-Path $root 'out/SBORecorder-0.1.1.zip') -Force
     Write-Host 'Build complete. Recorder ZIP: out/SBORecorder-0.1.1.zip'
 } catch {
