@@ -1,2 +1,27 @@
-# Skyrim-Baked-Opening
-Bakes the position and trajectory of Skyrim's Opening Sequence, making the whole thing far more stable.
+# Skyrim Baked Opening
+
+*You're finally awake. And absolutely baked.*
+
+Bakes the position and trajectory of Skyrim's opening sequence to make it more stable, while preserving the original experience.
+
+The project aims to replace fragile live movement and physical attachments with recorded choreography, leaving dialogue, skeletal animations, character appearances and other installed assets under the game's control wherever possible. The initial compatibility target is Helgen Reborn.
+
+## Project status
+
+Early development — planning complete for the first milestone. The recorder comes first; playback implementation will be informed by a measured vanilla reference run. There is no playable release or verified compatibility claim yet.
+
+## Goals
+
+- Preserve the vanilla opening, rather than provide an alternate start.
+- Reduce dependency on live physics and navigation during controlled cinematic movement.
+- Preserve native dialogue, animation and player interaction.
+- Allow mod authors to alter timing and choreography.
+- Deliver one install-and-play mod, with a separate optional modder's toolkit.
+- Publish source, reproducible build instructions and verification results as development progresses.
+
+## Documentation
+
+- [Project design](docs/DESIGN.md) — scope, architecture, compatibility limits and verification policy.
+- [Development roadmap](docs/ROADMAP.md) — milestones and recorder-first acceptance criteria.
+
+See [LICENSE](LICENSE) for the repository license.
