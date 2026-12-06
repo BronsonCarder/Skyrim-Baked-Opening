@@ -8,7 +8,7 @@ Target: Skyrim SE/AE Steam 1.7.104.0, SKSE 2.3.1 and Address Library containing 
 
 Use Windows x64, Visual Studio 2022 with current C++ desktop workload and Windows SDK, Git, CMake and PowerShell. Run `Build Recorder.cmd` from the extracted repository. It checks out CommonLibSSE-NG v10.1.0 from alandtse and its vcpkg baseline, builds using the cached dependencies, and packages the DLL and opt-in marker as `out/SBORecorder-0.1.1.zip` for Vortex. Build output is recorded in timestamped logs in build/. No pause on completion. The initial dependency install is network-dependent. No native build has been verified yet.
 
-The maintained CommonLib dependency is GPL-3.0-or-later with exceptions. SBO's original MIT source license is retained (MIT is GPL-compatible); a combined linked binary must be distributed under applicable GPL terms with corresponding source and notices. Do not publicly release a binary before the combined distribution obligations are satisfied. Local development builds are not releases.
+The maintained CommonLib dependency is GPL-3.0-or-later with exceptions. SBO project source is now licensed GPL-3.0-or-later. Earlier MIT grants remain valid; the original notice is preserved in LICENSES/MIT-legacy.txt. A combined linked binary must be distributed under applicable GPL terms with corresponding source and notices. Do not publicly release a binary before the combined distribution obligations are satisfied. Local development builds are not releases.
 
 References:
 - https://github.com/alandtse/CommonLibSSE-NG/tree/v10.1.0

@@ -52,7 +52,9 @@ try {
     Invoke-Checked cmake @('--install',$native,'--config','Release','--prefix',$out)
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder.dll'))) { throw 'DLL missing after install' }
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder/record.enable'))) { throw 'Opt-in marker missing after install' }
-    Compress-Archive -Path (Join-Path $out 'SKSE') -DestinationPath (Join-Path $root 'out/SBORecorder-0.1.1.zip') -Force
+    Copy-Item (Join-Path $root 'LICENSE') (Join-Path $out 'LICENSE.txt') -Force
+    Copy-Item (Join-Path $root 'LICENSES') (Join-Path $out 'LICENSES') -Recurse -Force
+    Compress-Archive -Path @((Join-Path $out 'SKSE'), (Join-Path $out 'LICENSE.txt'), (Join-Path $out 'LICENSES')) -DestinationPath (Join-Path $root 'out/SBORecorder-0.1.1.zip') -Force
     Write-Host 'Build complete. Recorder ZIP: out/SBORecorder-0.1.1.zip'
 } catch {
     Write-Host "BUILD FAILED: $_"

@@ -25,4 +25,6 @@ Early development — recorder prototype implemented; Windows build and in-game 
 - [Recorder build and capture instructions](docs/RECORDER.md)
 - [Development roadmap](docs/ROADMAP.md) — milestones and recorder-first acceptance criteria.
 
-See [LICENSE](LICENSE) for the repository license.
+## License
+
+Copyright (c) 2026 Bronson Carder. Project source is licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). Earlier MIT-licensed revisions remain available under their original terms; their notice is preserved in [LICENSES/MIT-legacy.txt](LICENSES/MIT-legacy.txt). Third-party dependencies retain their own licenses.
