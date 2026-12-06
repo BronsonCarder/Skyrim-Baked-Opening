@@ -10,16 +10,25 @@ $log = Join-Path $root ('build/SBORecorder-Build-' + (Get-Date -Format 'yyyyMMdd
 Start-Transcript -Path $log
 function Invoke-Checked {
     param([string]$Exe, [string[]]$Arguments)
-    & $Exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Exe failed with exit code $LASTEXITCODE" }
+    # Native stderr is normal for git progress and compiler diagnostics.
+    $oldPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $Exe @Arguments 2>&1 | ForEach-Object { Write-Host $_ }
+        $result = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($result -ne 0) { throw "$Exe failed with exit code $result" }
 }
 function Get-PinnedRepo {
     param([string]$Url, [string]$Path, [string]$Revision)
     if (-not (Test-Path (Join-Path $Path '.git'))) {
-        Invoke-Checked git @('clone','--no-checkout',$Url,$Path)
+        Invoke-Checked git @('clone',$Url,$Path)
+    } else {
+        $status = & git -C $Path status --porcelain
+        if ($LASTEXITCODE -ne 0 -or $status) { throw "Dependency checkout is dirty or inaccessible: $Path" }
     }
-    $status = & git -C $Path status --porcelain
-    if ($LASTEXITCODE -ne 0 -or $status) { throw "Dependency checkout is dirty or inaccessible: $Path" }
     Invoke-Checked git @('-C',$Path,'fetch','--tags','origin',$Revision)
     Invoke-Checked git @('-C',$Path,'checkout','--detach',$Revision)
     Invoke-Checked git @('-C',$Path,'submodule','update','--init','--recursive')
@@ -33,7 +42,7 @@ try {
     }
     $env:VCPKG_MAX_CONCURRENCY = '2'
     $env:CMAKE_BUILD_PARALLEL_LEVEL = '2'
-    $env:CL = '/MP2'
+    # Limit MSBuild and vcpkg concurrency without multiplying compiler workers.
     $native = Join-Path $root 'build/native'
     $out = Join-Path $root 'out/Recorder'
     Invoke-Checked cmake @('-S',$root,'-B',$native,'-G','Visual Studio 17 2022','-A','x64',
@@ -42,6 +51,7 @@ try {
     Invoke-Checked cmake @('--build',$native,'--config','Release','--parallel','2')
     Invoke-Checked cmake @('--install',$native,'--config','Release','--prefix',$out)
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder.dll'))) { throw 'DLL missing after install' }
+    if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder/record.enable'))) { throw 'Opt-in marker missing after install' }
     Compress-Archive -Path (Join-Path $out 'SKSE') -DestinationPath (Join-Path $root 'out/SBORecorder-0.1.1.zip') -Force
     Write-Host 'Build complete. Recorder ZIP: out/SBORecorder-0.1.1.zip'
 } catch {
