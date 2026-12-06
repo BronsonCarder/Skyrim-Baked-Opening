@@ -1,0 +1,5 @@
+/build/
+/out/
+/captures/
+__pycache__/
+*.pyc
