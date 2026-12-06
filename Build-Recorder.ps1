@@ -2,6 +2,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Set-Location $PSScriptRoot
 $root = $PSScriptRoot
+$toolRoot = Join-Path $env:LOCALAPPDATA 'StereoPlacementBuildTools'
+$ProgressPreference = 'SilentlyContinue'
 $deps = Join-Path $root 'build/deps'
 New-Item -ItemType Directory -Force $deps | Out-Null
 $common = Join-Path $deps 'commonlib'
@@ -26,33 +28,101 @@ function Invoke-Checked {
 function Get-PinnedRepo {
     param([string]$Url, [string]$Path, [string]$Revision)
     if (-not (Test-Path (Join-Path $Path '.git'))) {
-        Invoke-Checked git @('clone',$Url,$Path)
+        Invoke-Checked $gitExe @('clone',$Url,$Path)
     } else {
-        $status = & git -C $Path status --porcelain
+        $status = & $gitExe -C $Path status --porcelain
         if ($LASTEXITCODE -ne 0 -or $status) { throw "Dependency checkout is dirty or inaccessible: $Path" }
     }
-    Invoke-Checked git @('-C',$Path,'fetch','--tags','origin',$Revision)
-    Invoke-Checked git @('-C',$Path,'checkout','--detach',$Revision)
-    Invoke-Checked git @('-C',$Path,'submodule','update','--init','--recursive')
-    Invoke-Checked git @('-C',$Path,'rev-parse','HEAD')
+    Invoke-Checked $gitExe @('-C',$Path,'fetch','--tags','origin',$Revision)
+    Invoke-Checked $gitExe @('-C',$Path,'checkout','--detach',$Revision)
+    Invoke-Checked $gitExe @('-C',$Path,'submodule','update','--init','--recursive')
+    Invoke-Checked $gitExe @('-C',$Path,'rev-parse','HEAD')
 }
-function Find-CMake {
-    $found = Get-Command cmake.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($found) { return $found.Source }
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-    if (Test-Path $vswhere) {
-        $paths = & $vswhere -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.CMake.Project -find 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe'
-        foreach ($path in $paths) { if (Test-Path $path -PathType Leaf) { return $path } }
+# Shared tool bootstrap, reused from Functions/ripple-advanced.
+function Get-PortableCMake {
+    $cmakeVersion = '3.31.6'
+    $cmakeInstallRoot = Join-Path $toolRoot "cmake-$cmakeVersion"
+    $cmakeExe = Join-Path $cmakeInstallRoot 'bin\cmake.exe'
+    if (Test-Path $cmakeExe) { return $cmakeExe }
+
+    Write-Host "`n== Download portable CMake $cmakeVersion ==" -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
+    $downloadZip = Join-Path $env:TEMP "cmake-$cmakeVersion-windows-x86_64.zip"
+    $extractRoot = Join-Path $toolRoot "cmake-$cmakeVersion-extract"
+    Remove-Item $downloadZip -Force -ErrorAction SilentlyContinue
+    Remove-Item $extractRoot -Recurse -Force -ErrorAction SilentlyContinue
+
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest "https://github.com/Kitware/CMake/releases/download/v$cmakeVersion/cmake-$cmakeVersion-windows-x86_64.zip" -OutFile $downloadZip
+    Expand-Archive $downloadZip -DestinationPath $extractRoot -Force
+    $downloadedCMake = Get-ChildItem $extractRoot -Recurse -Filter cmake.exe -File | Select-Object -First 1
+    if (-not $downloadedCMake) { throw 'Portable CMake download completed, but cmake.exe was not found.' }
+    $downloadedRoot = Split-Path -Parent (Split-Path -Parent $downloadedCMake.FullName)
+    Remove-Item $cmakeInstallRoot -Recurse -Force -ErrorAction SilentlyContinue
+    Move-Item $downloadedRoot $cmakeInstallRoot
+    Remove-Item $extractRoot -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $downloadZip -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path $cmakeExe)) { throw "cmake.exe was not found at $cmakeExe" }
+    return $cmakeExe
+}
+
+function Get-Git {
+    foreach ($name in @('git.exe', 'git')) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { return $command.Source }
     }
-    $standalone = Join-Path $env:ProgramFiles 'CMake/bin/cmake.exe'
-    if (Test-Path $standalone -PathType Leaf) { return $standalone }
-    throw 'CMake not found. In Visual Studio Installer, add C++ CMake tools for Windows, or install standalone CMake 3.23 or later.'
+
+    $candidates = @(
+        (Join-Path $env:ProgramFiles 'Git\cmd\git.exe'),
+        (Join-Path $env:ProgramFiles 'Git\bin\git.exe')
+    )
+    if (${env:ProgramFiles(x86)}) {
+        $candidates += Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe'
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        if (Test-Path $vswhere) {
+            $vsInstall = (& $vswhere -latest -products * -property installationPath 2>$null | Select-Object -First 1)
+            if ($vsInstall) {
+                $candidates += Join-Path $vsInstall 'Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\Git\cmd\git.exe'
+                $candidates += Join-Path $vsInstall 'Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\Git\mingw64\bin\git.exe'
+            }
+        }
+    }
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) { return $candidate }
+    }
+
+    $gitVersion = '2.56.0.4'
+    $gitSha256 = 'e3bf78351fe777fba47ddee5950082f8a98bb0f02604fdc7ba3ee2cb68ffa877'
+    $gitRoot = Join-Path $toolRoot "mingit-$gitVersion"
+    $gitExe = Join-Path $gitRoot 'cmd\git.exe'
+    if (Test-Path $gitExe) { return $gitExe }
+
+    Write-Host "`n== Download portable MinGit $gitVersion ==" -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
+    $downloadZip = Join-Path $env:TEMP "MinGit-$gitVersion-64-bit.zip"
+    Remove-Item $downloadZip -Force -ErrorAction SilentlyContinue
+    Remove-Item $gitRoot -Recurse -Force -ErrorAction SilentlyContinue
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest "https://github.com/git-for-windows/git-snapshots/releases/download/$gitVersion/MinGit-$gitVersion-64-bit.zip" -OutFile $downloadZip
+    $actualHash = (Get-FileHash $downloadZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualHash -ne $gitSha256) { throw "MinGit SHA-256 mismatch. Expected $gitSha256, got $actualHash" }
+    Expand-Archive $downloadZip -DestinationPath $gitRoot -Force
+    Remove-Item $downloadZip -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path $gitExe)) {
+        $found = Get-ChildItem $gitRoot -Recurse -Filter git.exe -File | Where-Object { $_.FullName -match '\\cmd\\git\.exe$' } | Select-Object -First 1
+        if ($found) { $gitExe = $found.FullName }
+    }
+    if (-not (Test-Path $gitExe)) { throw 'Portable MinGit was extracted, but git.exe was not found.' }
+    return $gitExe
 }
 try {
-    $git = Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
-    Write-Host "git.exe : $($git.Source)"
-    $cmake = Find-CMake
-    Write-Host "cmake.exe : $cmake"
+    $gitExe = Get-Git
+    $cmake = Get-PortableCMake
+    # Make the same tools visible to subprocesses (including vcpkg and CMake).
+    $env:PATH = (Split-Path -Parent $cmake) + ';' + (Split-Path -Parent $gitExe) + ';' + $env:PATH
+    Write-Host "Using Git: $gitExe"
+    Write-Host "Using CMake: $cmake"
+    Write-Host "Shared tool cache: $toolRoot"
     Invoke-Checked $cmake @('--version')
     if (-not (Test-Path (Join-Path $root 'CMakeLists.txt'))) { throw 'Incomplete source extraction' }
     Get-PinnedRepo 'https://github.com/alandtse/CommonLibSSE-NG.git' $common 'v10.1.0'
@@ -62,13 +132,17 @@ try {
     }
     $env:VCPKG_MAX_CONCURRENCY = '2'
     $env:CMAKE_BUILD_PARALLEL_LEVEL = '2'
-    # Limit MSBuild and vcpkg concurrency without multiplying compiler workers.
+    # Same build policy as Ripple Advanced.
+    $env:MSBUILDDISABLENODEREUSE = '1'
+    $env:_CL_ = ($env:_CL_ + ' /MP1').Trim()
+    [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::Normal
+    $msbuildOptions = @('/nr:false','/p:MultiProcessorCompilation=false','/p:CL_MPCount=1','/p:UseMultiToolTask=false')
     $native = Join-Path $root 'build/native'
     $out = Join-Path $root 'out/Recorder'
     Invoke-Checked $cmake @('-S',$root,'-B',$native,'-G','Visual Studio 17 2022','-A','x64',
         "-DCMAKE_TOOLCHAIN_FILE=$vcpkg/scripts/buildsystems/vcpkg.cmake",
-        '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md',"-DSBO_COMMONLIB_SOURCE=$common")
-    Invoke-Checked $cmake @('--build',$native,'--config','Release','--parallel','2')
+        '-DCMAKE_SUPPRESS_REGENERATION=ON','-DVCPKG_TARGET_TRIPLET=x64-windows-static-md',"-DSBO_COMMONLIB_SOURCE=$common")
+    Invoke-Checked $cmake (@('--build',$native,'--config','Release','--parallel','2','--') + $msbuildOptions)
     Invoke-Checked $cmake @('--install',$native,'--config','Release','--prefix',$out)
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder.dll'))) { throw 'DLL missing after install' }
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder/record.enable'))) { throw 'Opt-in marker missing after install' }
