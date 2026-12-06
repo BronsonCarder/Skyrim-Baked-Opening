@@ -120,8 +120,8 @@ void sample() {
             ++rows;
         };
         record(player); // player may not appear in cell enumeration
-        tes->ForEachReference([&](RE::TESObjectREFR& ref) {
-            record(&ref);
+        tes->ForEachReference([&](RE::TESObjectREFR* ref) {
+            record(ref);
             return RE::BSContainer::ForEachResult::kContinue;
         });
         samples << batch.str();

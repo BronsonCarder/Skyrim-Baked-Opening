@@ -8,6 +8,8 @@ $common = Join-Path $deps 'commonlib'
 $vcpkg = Join-Path $deps 'vcpkg'
 $log = Join-Path $root ('build/SBORecorder-Build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $PID + '.log')
 Start-Transcript -Path $log
+Write-Host "Project: $root"
+Write-Host "Build log: $log"
 function Invoke-Checked {
     param([string]$Exe, [string[]]$Arguments)
     # Native stderr is normal for git progress and compiler diagnostics.
@@ -35,6 +37,11 @@ function Get-PinnedRepo {
     Invoke-Checked git @('-C',$Path,'rev-parse','HEAD')
 }
 try {
+    foreach ($tool in @('git.exe','cmake.exe')) {
+        $found = Get-Command $tool -ErrorAction Stop
+        Write-Host "$tool : $($found.Source)"
+    }
+    if (-not (Test-Path (Join-Path $root 'CMakeLists.txt'))) { throw 'Incomplete source extraction' }
     Get-PinnedRepo 'https://github.com/alandtse/CommonLibSSE-NG.git' $common 'v10.1.0'
     Get-PinnedRepo 'https://github.com/microsoft/vcpkg.git' $vcpkg 'ee12231b20c95013c6638d845d04c91559a1d1ff'
     if (-not (Test-Path (Join-Path $vcpkg 'vcpkg.exe'))) {
@@ -53,7 +60,8 @@ try {
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder.dll'))) { throw 'DLL missing after install' }
     if (-not (Test-Path (Join-Path $out 'SKSE/Plugins/SBORecorder/record.enable'))) { throw 'Opt-in marker missing after install' }
     Copy-Item (Join-Path $root 'LICENSE') (Join-Path $out 'LICENSE.txt') -Force
-    Copy-Item (Join-Path $root 'LICENSES') (Join-Path $out 'LICENSES') -Recurse -Force
+    New-Item -ItemType Directory -Force (Join-Path $out 'LICENSES') | Out-Null
+    Copy-Item (Join-Path $root 'LICENSES/*') (Join-Path $out 'LICENSES') -Recurse -Force
     Compress-Archive -Path @((Join-Path $out 'SKSE'), (Join-Path $out 'LICENSE.txt'), (Join-Path $out 'LICENSES')) -DestinationPath (Join-Path $root 'out/SBORecorder-0.1.1.zip') -Force
     Write-Host 'Build complete. Recorder ZIP: out/SBORecorder-0.1.1.zip'
 } catch {

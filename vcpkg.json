@@ -3,10 +3,19 @@
   "version-string": "0.1.1",
   "builtin-baseline": "ee12231b20c95013c6638d845d04c91559a1d1ff",
   "dependencies": [
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    },
     "directxmath",
     "directxtk",
     "fmt",
+    "nlohmann-json",
     "rapidcsv",
-    "spdlog"
-  ]
+    "simpleini",
+    "spdlog",
+    "toml11",
+    "xbyak"
+  ],
+  "license": "GPL-3.0-or-later"
 }

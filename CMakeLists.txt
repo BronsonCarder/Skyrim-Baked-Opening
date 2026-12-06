@@ -8,6 +8,7 @@ if(NOT EXISTS "${SBO_COMMONLIB_SOURCE}/CMakeLists.txt")
   message(FATAL_ERROR "Run Build Recorder.cmd to obtain the pinned dependencies.")
 endif()
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
 set(SKSE_SUPPORT_PATCH_SAFETY OFF CACHE BOOL "" FORCE)
 set(COMMONLIB_ENABLE_IPO OFF CACHE BOOL "" FORCE)
 # Source build avoids prebuilt ABI/configuration mismatches.
