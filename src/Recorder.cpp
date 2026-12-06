@@ -75,7 +75,7 @@ void sample() {
     auto* player = RE::PlayerCharacter::GetSingleton();
     auto* tes = RE::TES::GetSingleton();
     auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(mq101);
-    const int stage = quest ? quest->GetCurrentStageID() : -1;
+    const int stage = quest ? static_cast<int>(quest->GetCurrentStageID()) : -1;
     const bool ready = player && tes && player->GetParentCell() && player->Get3D();
     const auto firstRow = rows;
     std::unordered_set<RE::FormID> seen;
@@ -108,7 +108,7 @@ void sample() {
                 animationDriven = actor->IsAnimationDriven() ? 1 : 0;
             }
             batch << frame << ',' << id(ref) << ',' << id(ref->GetParentCell()) << ','
-                  << id(ref->GetWorldspace()) << ',' << id(ref->GetCurrentScene()) << ','
+                  << id(ref->GetWorldspace()) << ',' << id(actor ? actor->GetCurrentScene() : nullptr) << ','
                   << furniture << ',' << mount << ',' << animationDriven << ',';
             point(batch, ref->GetPosition()); batch << ',';
             point(batch, ref->GetAngle()); batch << ',';
@@ -120,8 +120,8 @@ void sample() {
             ++rows;
         };
         record(player); // player may not appear in cell enumeration
-        tes->ForEachReference([&](RE::TESObjectREFR* ref) {
-            record(ref);
+        tes->ForEachReference([&](RE::TESObjectREFR& ref) {
+            record(&ref);
             return RE::BSContainer::ForEachResult::kContinue;
         });
         samples << batch.str();
@@ -148,7 +148,7 @@ void start() {
                "r00,r01,r02,r10,r11,r12,r20,r21,r22,scale\n";
     frames << "frame,elapsed_us,mq101_stage,player_ready,row_count,sample_cost_us\n";
     refs << "ref_id,source,local_id,base_id,base_source,base_local_id,base_type,editor_id,name,is_actor\n";
-    meta << "schema=1\nrecorder=0.1.0\nruntime=" << runtime
+    meta << "schema=1\nrecorder=0.1.1\nruntime=" << runtime
          << "\nrequested_interval_ms=50\nradius_units=3500\nmax_rows=2000000\n"
             "clock=steady_clock_wall_time\nangles=engine_radians\n"
             "root_rotation=row_major_matrix\nstart_event=SKSE_kNewGame\n";
@@ -178,6 +178,7 @@ void message(SKSE::MessagingInterface::Message* msg) {
 }
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
+    if (skse->RuntimeVersion() != REL::Version{1, 7, 104, 0}) return false;
     SKSE::Init(skse);
     runtime = skse->RuntimeVersion().string();
     return SKSE::GetMessagingInterface()->RegisterListener(message);

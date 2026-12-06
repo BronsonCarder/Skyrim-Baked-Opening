@@ -1,22 +1,20 @@
-# Recorder prototype (0.1.0)
+# Recorder prototype (0.1.1)
 
 Status: source implementation, not yet compiled or tested in Skyrim. The recorder is a development-only DLL, not the eventual player mod.
 
 ## Build
 
-Windows x64, Visual Studio 2022 C++ tools, CMake 3.23+ and a compatible CommonLibSSE-NG package exposing its CMake plugin helper. A provisional Conan manifest is supplied for the documented 3.5.2 release; it is not a claim of compatibility with all current executables. Confirm the actual Skyrim runtime and matching SKSE/Address Library before installation. If necessary select a newer compatible CommonLibSSE build before testing.
+Target: Skyrim SE/AE Steam 1.7.104.0, SKSE 2.3.1 and Address Library containing versionlib-1-7-104-0.bin (format 5). The older 3.5.2 Conan dependency does not support this runtime. The recorder rejects other executables until explicitly validated.
 
-From a VS Developer PowerShell with Conan 2 available:
+Use Windows x64, Visual Studio 2022 with current C++ desktop workload and Windows SDK, Git, CMake and PowerShell. Run `Build Recorder.cmd` from the extracted repository. It checks out CommonLibSSE-NG v10.1.0 from alandtse and its vcpkg baseline, builds using the cached dependencies, and packages the DLL and opt-in marker as `out/SBORecorder-0.1.1.zip` for Vortex. Build output is recorded in timestamped logs in build/. No pause on completion. The initial dependency install is network-dependent. No native build has been verified yet.
 
-```powershell
-conan profile detect
-conan install . -of build/deps -s build_type=Release --build=missing
-cmake -S . -B build/native -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$PWD/build/deps/conan_toolchain.cmake"
-cmake --build build/native --config Release --parallel 2
-cmake --install build/native --config Release --prefix "$PWD/out/Recorder"
-```
+The maintained CommonLib dependency is GPL-3.0-or-later with exceptions. SBO's original MIT source license is retained (MIT is GPL-compatible); a combined linked binary must be distributed under applicable GPL terms with corresponding source and notices. Do not publicly release a binary before the combined distribution obligations are satisfied. Local development builds are not releases.
 
-Alternatively configure CMake against an already installed CommonLibSSE-NG package using CMAKE_PREFIX_PATH or a matching package manager toolchain. Dependency resolution and native compilation are pending; don't run a capture until the DLL builds and SKSE loads it.
+References:
+- https://github.com/alandtse/CommonLibSSE-NG/tree/v10.1.0
+- https://github.com/alandtse/CommonLibSSE-NG/blob/v10.1.0/EXCEPTIONS.md
+- https://skse.silverlock.org/
+- https://www.nexusmods.com/skyrimspecialedition/mods/32444
 
 ## Baseline procedure (once build is validated)
 

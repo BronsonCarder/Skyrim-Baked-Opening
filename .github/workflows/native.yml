@@ -1,0 +1,17 @@
+name: Windows recorder build
+on: [workflow_dispatch]
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile recorder
+        shell: powershell
+        run: .\Build-Recorder.ps1
+      - name: Build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorder-build-logs
+          path: build/SBORecorder-Build-*.log

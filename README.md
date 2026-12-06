@@ -8,7 +8,7 @@ The project aims to replace fragile live movement and physical attachments with 
 
 ## Project status
 
-Early development — planning complete for the first milestone. The recorder comes first; playback implementation will be informed by a measured vanilla reference run. There is no playable release or verified compatibility claim yet.
+Early development — recorder prototype implemented; Windows build and in-game validation pending. Playback implementation will be informed by a measured vanilla reference run. There is no playable release or verified compatibility claim yet.
 
 ## Goals
 
@@ -22,6 +22,7 @@ Early development — planning complete for the first milestone. The recorder co
 ## Documentation
 
 - [Project design](docs/DESIGN.md) — scope, architecture, compatibility limits and verification policy.
+- [Recorder build and capture instructions](docs/RECORDER.md)
 - [Development roadmap](docs/ROADMAP.md) — milestones and recorder-first acceptance criteria.
 
 See [LICENSE](LICENSE) for the repository license.
