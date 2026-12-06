@@ -50,7 +50,7 @@ void identity(std::ostream& out, const RE::TESForm* f) {
 void point(std::ostream& out, const RE::NiPoint3& p) {
     out << p.x << ',' << p.y << ',' << p.z;
 }
-bool near(const RE::NiPoint3& a, const RE::NiPoint3& b) {
+bool withinRadius(const RE::NiPoint3& a, const RE::NiPoint3& b) {
     const auto dx=a.x-b.x, dy=a.y-b.y, dz=a.z-b.z;
     return dx*dx+dy*dy+dz*dz <= radius*radius;
 }
@@ -87,8 +87,8 @@ void sample() {
         auto record = [&](RE::TESObjectREFR* ref) {
             if (!ref || rows >= maxRows || ref->IsDeleted() || ref->IsDisabled()) return;
             const auto* node = ref->Get3D();
-            if (!node || (ref != player && !near(ref->GetPosition(), origin) &&
-                !near(node->world.translate, origin))) return;
+            if (!node || (ref != player && !withinRadius(ref->GetPosition(), origin) &&
+                !withinRadius(node->world.translate, origin))) return;
             if (!seen.insert(id(ref)).second) return;
             auto* base = ref->GetBaseObject();
             auto* actor = ref->As<RE::Actor>();

@@ -8,7 +8,7 @@ $deps = Join-Path $root 'build/deps'
 New-Item -ItemType Directory -Force $deps | Out-Null
 $common = Join-Path $deps 'commonlib'
 $vcpkg = Join-Path $deps 'vcpkg'
-$log = Join-Path $root ('build/SBORecorder-Build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $PID + '.log')
+$log = Join-Path $root ('SBORecorder-Build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $PID + '.log')
 Start-Transcript -Path $log
 Write-Host "Project: $root"
 Write-Host "Build log: $log"
@@ -20,12 +20,13 @@ function Invoke-Checked {
     $oldPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        & $Exe @Arguments 2>&1 | ForEach-Object { Write-Host $_ }
+        $global:LASTEXITCODE = $null
+        & $Exe @Arguments 2>&1 | ForEach-Object { Write-Host $_.ToString() }
         $result = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $oldPreference
     }
-    if ($result -ne 0) { throw "$Exe failed with exit code $result" }
+    if ($null -eq $result -or $result -ne 0) { throw "$Exe failed with exit code $result" }
 }
 function Get-PinnedRepo {
     param([string]$Url, [string]$Path, [string]$Revision)
@@ -36,8 +37,11 @@ function Get-PinnedRepo {
         $status = & $gitExe -C $Path status --porcelain
         if ($LASTEXITCODE -ne 0 -or $status) { throw "Dependency checkout is dirty or inaccessible: $Path" }
     }
-    Invoke-Checked $gitExe @('-C',$Path,'fetch','--tags','origin',$Revision)
-    Invoke-Checked $gitExe @('-C',$Path,'checkout','--detach',$Revision)
+    $actual = & $gitExe -C $Path rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $actual -ne $Revision) {
+        Invoke-Checked $gitExe @('-C',$Path,'fetch','--tags','origin',$Revision)
+        Invoke-Checked $gitExe @('-C',$Path,'checkout','--detach',$Revision)
+    } else { Write-Host "Reusing pinned checkout: $actual" }
     Invoke-Checked $gitExe @('-C',$Path,'submodule','update','--init','--recursive')
     Invoke-Checked $gitExe @('-C',$Path,'rev-parse','HEAD')
 }
@@ -129,7 +133,7 @@ try {
     Write-Host "Shared tool cache: $toolRoot"
     Invoke-Checked $cmake @('--version')
     if (-not (Test-Path (Join-Path $root 'CMakeLists.txt'))) { throw 'Incomplete source extraction' }
-    Get-PinnedRepo 'https://github.com/alandtse/CommonLibSSE-NG.git' $common 'v10.1.0'
+    Get-PinnedRepo 'https://github.com/alandtse/CommonLibSSE-NG.git' $common '39f9d07a6ffabea8fb559eee87ab7d27cd463e8a'
     Get-PinnedRepo 'https://github.com/microsoft/vcpkg.git' $vcpkg 'ee12231b20c95013c6638d845d04c91559a1d1ff'
     if (-not (Test-Path (Join-Path $vcpkg 'vcpkg.exe'))) {
         Invoke-Checked (Join-Path $vcpkg 'bootstrap-vcpkg.bat') @('-disableMetrics')

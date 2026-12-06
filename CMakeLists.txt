@@ -18,7 +18,7 @@ include("${SBO_COMMONLIB_SOURCE}/cmake/CommonLibSSE.cmake")
 add_commonlibsse_plugin(SBORecorder NAME "SBORecorder" VERSION "${PROJECT_VERSION}"
   COMPATIBLE_RUNTIMES 1.7.104.0 MINIMUM_SKSE_VERSION 2.3.1 SOURCES src/Recorder.cpp)
 target_compile_features(SBORecorder PRIVATE cxx_std_23)
-target_precompile_headers(SBORecorder PRIVATE <RE/Skyrim.h> <SKSE/SKSE.h>)
+target_precompile_headers(SBORecorder PRIVATE src/PluginPCH.h)
 target_compile_definitions(SBORecorder PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(SBORecorder PRIVATE user32)
 install(TARGETS SBORecorder RUNTIME DESTINATION SKSE/Plugins)
